@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jazz Chord Player</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f3;min-height:100vh;display:flex;justify-content:center;padding:2rem 1rem}
+.app{background:#fff;border-radius:16px;border:0.5px solid rgba(0,0,0,0.12);padding:1.75rem;max-width:680px;width:100%}
+.title{font-size:22px;font-weight:500;margin-bottom:1.5rem;color:#1a1a1a}
+.section-label{font-size:11px;font-weight:500;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.pill-group{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:1rem}
+.pill{font-size:13px;padding:4px 11px;border-radius:99px;border:0.5px solid rgba(0,0,0,0.25);background:#fff;color:#1a1a1a;cursor:pointer;transition:background .1s;font-family:inherit}
+.pill:hover{background:#f0f0ee}
+.pill.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.slider-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:.75rem}
+.slider-block{display:flex;flex-direction:column;gap:4px}
+.slider-head{display:flex;justify-content:space-between;align-items:baseline}
+.slider-head span{font-size:12px;color:#888}
+.slider-head strong{font-size:13px;font-weight:500;color:#1a1a1a}
+input[type=range]{width:100%;height:4px;accent-color:#1a1a1a;cursor:pointer}
+.toggle-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:1rem}
+.toggle{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding:5px 10px;border:0.5px solid rgba(0,0,0,0.2);border-radius:8px;background:#fff;color:#888;transition:all .1s;user-select:none;font-family:inherit}
+.toggle.on{background:#f0f0ee;color:#1a1a1a;border-color:rgba(0,0,0,0.35)}
+.toggle .dot{width:10px;height:10px;border-radius:50%;border:0.5px solid rgba(0,0,0,0.3);background:#fff;flex-shrink:0;transition:background .1s}
+.toggle.on .dot{background:#1a1a1a}
+.progress-bar{width:100%;height:6px;background:#f0f0ee;border-radius:3px;margin:8px 0 1rem;overflow:hidden}
+.progress-fill{height:100%;background:#1a1a1a;width:0%;transition:width .12s linear}
+.btn-row{display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap}
+button.primary{padding:7px 18px;border:0.5px solid rgba(0,0,0,0.2);border-radius:8px;background:#fff;color:#1a1a1a;font-size:14px;cursor:pointer;font-family:inherit;transition:all .1s}
+button.primary:hover{background:#f0f0ee}
+button.primary.playing{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.beat-dots{display:flex;gap:5px;align-items:center}
+.beat-dot{width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,0.15);transition:background .05s}
+.beat-dot.lit{background:#1a1a1a}
+.chord-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:.5rem}
+.chord-card{border:0.5px solid rgba(0,0,0,0.1);border-radius:8px;padding:10px 8px;cursor:pointer;transition:all .1s;background:#fff;min-height:60px;display:flex;flex-direction:column;justify-content:space-between}
+.chord-card:hover{border-color:rgba(0,0,0,0.25)}
+.chord-card.active{border-color:#1a1a1a;border-width:1.5px}
+.chord-card.skipped{opacity:.3}
+.chord-card .cnum{font-size:11px;color:#bbb;text-align:right}
+.chord-card .cname{font-size:15px;font-weight:500;line-height:1.2;word-break:break-all;color:#1a1a1a}
+.chord-card .cname sup{font-size:10px;vertical-align:super}
+.status-line{font-size:12px;color:#888;margin-top:.5rem;min-height:16px}
+.divider{height:0.5px;background:rgba(0,0,0,0.08);margin:.75rem 0}
+.sound-grid{grid-template-columns:1fr 1fr}
+.dimmed{opacity:0.35}
+@media(max-width:520px){
+  .slider-row{grid-template-columns:1fr}
+  .chord-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="title">Jazz Chord Player</div>
+
+<div class="section-label">Chord types</div>
+<div class="pill-group" id="type-pills"></div>
+
+<div class="divider"></div>
+
+<div class="section-label">Sound</div>
+<div class="slider-row sound-grid" style="margin-bottom:.75rem">
+  <div class="slider-block" style="grid-column:1/-1">
+    <div class="slider-head" style="margin-bottom:6px"><span>Timbre</span></div>
+    <div class="toggle-row" style="margin-bottom:0">
+      <div class="toggle on" id="timbre-sine" onclick="setTimbre('sine')"><div class="dot"></div>Organ (sine)</div>
+      <div class="toggle" id="timbre-triangle" onclick="setTimbre('triangle')"><div class="dot"></div>Flute (triangle)</div>
+      <div class="toggle" id="timbre-sawtooth" onclick="setTimbre('sawtooth')"><div class="dot"></div>Strings (saw)</div>
+      <div class="toggle" id="timbre-square" onclick="setTimbre('square')"><div class="dot"></div>Clarinet (square)</div>
+    </div>
+  </div>
+  <div class="slider-block" style="grid-column:1/-1;margin-top:8px">
+    <div class="slider-head" style="margin-bottom:6px"><span>Play style</span></div>
+    <div class="toggle-row" style="margin-bottom:0">
+      <div class="toggle on" id="style-block" onclick="setStyle('block')"><div class="dot"></div>Block chord</div>
+      <div class="toggle" id="style-arp-up" onclick="setStyle('arp-up')"><div class="dot"></div>Arpeggio up</div>
+      <div class="toggle" id="style-arp-down" onclick="setStyle('arp-down')"><div class="dot"></div>Arpeggio down</div>
+      <div class="toggle" id="style-arp-ud" onclick="setStyle('arp-ud')"><div class="dot"></div>Arp up+down</div>
+      <div class="toggle" id="style-arp-rand" onclick="setStyle('arp-rand')"><div class="dot"></div>Arp random</div>
+    </div>
+  </div>
+</div>
+<div class="slider-row">
+  <div class="slider-block">
+    <div class="slider-head"><span>Attack</span><strong id="out-attack">20</strong><span> ms</span></div>
+    <input type="range" id="sl-attack" min="1" max="500" value="20" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Release</span><strong id="out-release">800</strong><span> ms</span></div>
+    <input type="range" id="sl-release" min="50" max="4000" value="800" step="10">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Volume</span><strong id="out-vol">70</strong><span>%</span></div>
+    <input type="range" id="sl-vol" min="0" max="100" value="70" step="1">
+  </div>
+  <div class="slider-block" id="arp-speed-block">
+    <div class="slider-head"><span>Arp speed</span><strong id="out-arpspeed">120</strong><span> ms</span></div>
+    <input type="range" id="sl-arpspeed" min="30" max="500" value="120" step="10">
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<div class="section-label">Sequence</div>
+<div class="slider-row">
+  <div class="slider-block">
+    <div class="slider-head"><span>Chords in set</span><strong id="out-count">4</strong></div>
+    <input type="range" id="sl-count" min="1" max="16" value="4" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Tempo (BPM)</span><strong id="out-tempo">60</strong></div>
+    <input type="range" id="sl-tempo" min="30" max="240" value="60" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Beats per chord</span><strong id="out-beats">4</strong></div>
+    <input type="range" id="sl-beats" min="1" max="8" value="4" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Max common tones</span><strong id="out-ctones">4</strong></div>
+    <input type="range" id="sl-ctones" min="0" max="4" value="4" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Max octave spread</span><strong id="out-spread">2</strong></div>
+    <input type="range" id="sl-spread" min="1" max="4" value="2" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Max voice distance</span><strong id="out-vdist">12</strong><span> st</span></div>
+    <input type="range" id="sl-vdist" min="1" max="24" value="12" step="1">
+  </div>
+</div>
+
+<div class="section-label">Note range</div>
+<div class="slider-row">
+  <div class="slider-block">
+    <div class="slider-head"><span>Lowest note</span><strong id="out-low">C2</strong></div>
+    <input type="range" id="sl-low" min="21" max="84" value="36" step="1">
+  </div>
+  <div class="slider-block">
+    <div class="slider-head"><span>Highest note</span><strong id="out-high">C6</strong></div>
+    <input type="range" id="sl-high" min="36" max="108" value="84" step="1">
+  </div>
+</div>
+
+<div class="section-label">Constraints</div>
+<div class="toggle-row">
+  <div class="toggle" id="tog-noroot" onclick="toggleOpt('noroot')"><div class="dot"></div>No matching roots</div>
+  <div class="toggle" id="tog-nohalf" onclick="toggleOpt('nohalf')"><div class="dot"></div>No roots a half-step apart</div>
+  <div class="toggle" id="tog-endless" onclick="toggleOpt('endless')"><div class="dot"></div>Endless random</div>
+  <div class="toggle" id="tog-voicelead" onclick="toggleOpt('voicelead')"><div class="dot"></div>Smooth voice leading</div>
+</div>
+
+<div class="divider"></div>
+
+<div class="btn-row">
+  <button class="primary" id="btn-play" onclick="togglePlay()">Play</button>
+  <button class="primary" onclick="randomize()">Randomize</button>
+  <div class="beat-dots" id="beat-dots"></div>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+
+<div class="section-label">Chord sequence — click to skip / unskip</div>
+<div class="chord-grid" id="chord-grid"></div>
+<div class="status-line" id="status-line"></div>
+</div>
+
+<script>
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTE_NAMES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const SHARP_TO_FLAT={'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb'};
+
+const CHORD_DEFS={
+  'maj7':[0,4,7,11],'maj6':[0,4,7,9],'maj9':[0,4,7,11,14],'maj6/9':[0,4,7,9,14],'maj#11':[0,4,7,11,18],
+  'dom7':[0,4,7,10],'dom9':[0,4,7,10,14],'dom13':[0,4,7,10,14,21],'7#11':[0,4,7,10,18],'7b9':[0,4,7,10,13],'7#9':[0,4,7,10,15],
+  'min7':[0,3,7,10],'min9':[0,3,7,10,14],'min11':[0,3,7,10,14,17],'min6':[0,3,7,9],'minmaj7':[0,3,7,11],'minmaj9':[0,3,7,11,14],
+  'dim7':[0,3,6,9],'hdim7':[0,3,6,10],
+  'aug':[0,4,8],'augmaj7':[0,4,8,11],'aug7':[0,4,8,10],
+  'sus2':[0,2,7],'sus4':[0,5,7],'dom7sus4':[0,5,7,10],'7sus2':[0,2,7,10],
+};
+const TYPE_LABELS={
+  'maj7':'Maj7','maj6':'Maj6','maj9':'Maj9','maj6/9':'Maj6/9','maj#11':'Maj#11',
+  'dom7':'Dom7','dom9':'Dom9','dom13':'Dom13','7#11':'7#11','7b9':'7b9','7#9':'7#9',
+  'min7':'Min7','min9':'Min9','min11':'Min11','min6':'Min6','minmaj7':'mMaj7','minmaj9':'mMaj9',
+  'dim7':'Dim7','hdim7':'hDim7','aug':'Aug','augmaj7':'AugMaj7','aug7':'Aug7',
+  'sus2':'Sus2','sus4':'Sus4','dom7sus4':'7sus4','7sus2':'7sus2'
+};
+
+let selTypes=new Set(['maj7','dom7','min7','hdim7']);
+let opts={noroot:false,nohalf:false,endless:false,voicelead:false};
+let timbre='sine';
+let playStyle='block';
+let sequence=[];
+let skipped=new Set();
+let isPlaying=false;
+let curIdx=0;
+let curBeat=0;
+let beatTimer=null;
+let audioCtx=null;
+
+function midiToName(m){const n=m%12,oct=Math.floor(m/12)-1;return NOTE_NAMES[n]+oct;}
+
+function commonTones(a,b){
+  const sa=new Set(a.map(n=>n%12));
+  return b.filter(n=>sa.has(n%12)).length;
+}
+
+function buildVoicing(rootMidi,type,prevVoicing,lowMidi,highMidi,maxSpread,maxVdist){
+  const intervals=CHORD_DEFS[type];
+  let best=null,bestScore=999;
+  for(let octShift=-1;octShift<=2;octShift++){
+    const voicing=intervals.map(i=>{
+      let m=rootMidi+i+octShift*12;
+      while(m<lowMidi)m+=12;
+      while(m>highMidi)m-=12;
+      return m;
+    });
+    if(voicing.some(m=>m<lowMidi||m>highMidi))continue;
+    const spread=Math.max(...voicing)-Math.min(...voicing);
+    if(spread>maxSpread*12)continue;
+    if(!prevVoicing){best=voicing;break;}
+    const maxMove=Math.max(...voicing.map((m,i)=>prevVoicing[i]!=null?Math.abs(m-prevVoicing[i]):0));
+    if(maxMove>maxVdist)continue;
+    const ct=commonTones(prevVoicing,voicing);
+    const score=maxMove-ct*2;
+    if(score<bestScore){bestScore=score;best=voicing;}
+  }
+  return best||intervals.map(i=>rootMidi+i);
+}
+
+function generateChord(prevChord,usedRoots,lowMidi,highMidi){
+  const maxSpread=parseInt(document.getElementById('sl-spread').value);
+  const maxVdist=parseInt(document.getElementById('sl-vdist').value);
+  const maxCT=parseInt(document.getElementById('sl-ctones').value);
+  const types=[...selTypes];
+  if(!types.length)return null;
+  let attempts=0;
+  while(attempts++<400){
+    const type=types[Math.floor(Math.random()*types.length)];
+    const rootMidi=lowMidi+Math.floor(Math.random()*(highMidi-lowMidi-12));
+    const rootPC=rootMidi%12;
+    if(usedRoots.has(rootPC))continue;
+    if(prevChord){
+      const prevRootPC=prevChord.rootMidi%12;
+      if(opts.noroot&&rootPC===prevRootPC)continue;
+      if(opts.nohalf){const iv=Math.abs(rootPC-prevRootPC);if(iv===1||iv===11)continue;}
+    }
+    const voicing=buildVoicing(rootMidi,type,prevChord?prevChord.voicing:null,lowMidi,highMidi,maxSpread,maxVdist);
+    if(!voicing)continue;
+    if(prevChord&&commonTones(prevChord.voicing,voicing)>maxCT)continue;
+    return{type,root:rootPC,voicing,rootMidi};
+  }
+  return null;
+}
+
+function randomize(){
+  const count=parseInt(document.getElementById('sl-count').value);
+  const lowMidi=parseInt(document.getElementById('sl-low').value);
+  const highMidi=parseInt(document.getElementById('sl-high').value);
+  sequence=[];skipped=new Set();
+  const usedRoots=new Set();
+  let prev=null;
+  for(let i=0;i<count;i++){
+    const c=generateChord(prev,usedRoots,lowMidi,highMidi);
+    if(c){sequence.push(c);usedRoots.add(c.root);prev=c;}
+  }
+  document.getElementById('status-line').textContent='';
+  renderGrid();
+}
+
+function setTimbre(t){
+  timbre=t;
+  ['sine','triangle','sawtooth','square'].forEach(x=>{
+    const el=document.getElementById('timbre-'+x);
+    el.classList.toggle('on',x===t);
+    el.querySelector('.dot').style.background=x===t?'#1a1a1a':'#fff';
+  });
+}
+
+function setStyle(s){
+  playStyle=s;
+  ['block','arp-up','arp-down','arp-ud','arp-rand'].forEach(x=>{
+    const el=document.getElementById('style-'+x);
+    el.classList.toggle('on',x===s);
+    el.querySelector('.dot').style.background=x===s?'#1a1a1a':'#fff';
+  });
+  document.getElementById('arp-speed-block').classList.toggle('dimmed',s==='block');
+}
+
+function playNote(midi,startTime,dur,vol){
+  if(!audioCtx)return;
+  const freq=440*Math.pow(2,(midi-69)/12);
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  const atk=parseInt(document.getElementById('sl-attack').value)/1000;
+  const rel=parseInt(document.getElementById('sl-release').value)/1000;
+  osc.type=timbre;
+  osc.frequency.value=freq;
+  const peakGain=vol*0.25;
+  gain.gain.setValueAtTime(0,startTime);
+  gain.gain.linearRampToValueAtTime(peakGain,startTime+atk);
+  const holdEnd=Math.max(startTime+atk,startTime+dur-rel);
+  gain.gain.setValueAtTime(peakGain,holdEnd);
+  gain.gain.exponentialRampToValueAtTime(0.0001,startTime+dur);
+  osc.connect(gain);gain.connect(audioCtx.destination);
+  osc.start(startTime);osc.stop(startTime+dur+0.05);
+}
+
+function playChord(idx){
+  if(!audioCtx||!sequence[idx])return;
+  const {voicing}=sequence[idx];
+  const beats=parseInt(document.getElementById('sl-beats').value);
+  const tempo=parseInt(document.getElementById('sl-tempo').value);
+  const chordDur=(60/tempo)*beats;
+  const vol=parseInt(document.getElementById('sl-vol').value)/100;
+  const arpSpeedMs=parseInt(document.getElementById('sl-arpspeed').value);
+  const now=audioCtx.currentTime;
+
+  if(playStyle==='block'){
+    voicing.forEach(m=>playNote(m,now,chordDur,vol));
+    return;
+  }
+  let order=[...voicing];
+  if(playStyle==='arp-up') order.sort((a,b)=>a-b);
+  else if(playStyle==='arp-down') order.sort((a,b)=>b-a);
+  else if(playStyle==='arp-ud'){
+    const up=[...voicing].sort((a,b)=>a-b);
+    const down=[...up].reverse().slice(1,up.length-1);
+    order=[...up,...down];
+  } else if(playStyle==='arp-rand') order=order.sort(()=>Math.random()-0.5);
+  const noteDur=Math.min(chordDur/order.length*1.5,chordDur);
+  order.forEach((m,i)=>playNote(m,now+(i*arpSpeedMs/1000),noteDur,vol));
+}
+
+function formatChordName(root,type){
+  const rn=NOTES[root];
+  const display=SHARP_TO_FLAT[rn]?rn+'/'+SHARP_TO_FLAT[rn]:rn;
+  return display+'<sup>'+TYPE_LABELS[type]+'</sup>';
+}
+
+function renderGrid(){
+  const grid=document.getElementById('chord-grid');
+  grid.innerHTML='';
+  const total=parseInt(document.getElementById('sl-count').value);
+  const show=Math.max(sequence.length,total);
+  grid.style.gridTemplateColumns='repeat('+Math.min(4,show)+',1fr)';
+  for(let i=0;i<show;i++){
+    const card=document.createElement('div');
+    card.className='chord-card'+(i===curIdx&&isPlaying?' active':'')+(skipped.has(i)?' skipped':'');
+    card.onclick=(idx=>()=>toggleSkip(idx))(i);
+    const c=sequence[i];
+    const numDiv=document.createElement('div');numDiv.className='cnum';numDiv.textContent=i+1;
+    const nameDiv=document.createElement('div');nameDiv.className='cname';
+    if(c){nameDiv.innerHTML=formatChordName(c.root,c.type);}
+    else{nameDiv.textContent='—';nameDiv.style.color='#ccc';}
+    card.appendChild(nameDiv);card.appendChild(numDiv);
+    grid.appendChild(card);
+  }
+  const dots=document.getElementById('beat-dots');
+  const beats=parseInt(document.getElementById('sl-beats').value);
+  dots.innerHTML='';
+  for(let i=0;i<beats;i++){
+    const d=document.createElement('div');d.className='beat-dot';d.id='dot-'+i;dots.appendChild(d);
+  }
+}
+
+function toggleSkip(i){if(skipped.has(i))skipped.delete(i);else skipped.add(i);renderGrid();}
+
+function nextActiveIdx(from){
+  const total=sequence.length;
+  for(let i=1;i<=total;i++){const idx=(from+i)%total;if(!skipped.has(idx))return idx;}
+  return from;
+}
+
+function tickBeat(){
+  const beats=parseInt(document.getElementById('sl-beats').value);
+  const tempo=parseInt(document.getElementById('sl-tempo').value);
+  const ms=(60/tempo)*1000;
+  document.querySelectorAll('.beat-dot').forEach((d,i)=>d.classList.toggle('lit',i===curBeat));
+  document.getElementById('prog-fill').style.width=(curBeat/beats*100)+'%';
+  if(curBeat===0){
+    renderGrid();
+    playChord(curIdx);
+    const c=sequence[curIdx];
+    if(c){
+      const rn=NOTES[c.root];
+      let ctInfo='';
+      const prevIdx=(curIdx-1+sequence.length)%sequence.length;
+      if(sequence.length>1&&sequence[prevIdx]){
+        const ct=commonTones(sequence[prevIdx].voicing,c.voicing);
+        ctInfo=` · ${ct} common tone${ct!==1?'s':''}`;
+      }
+      document.getElementById('status-line').textContent=`Playing: ${rn} ${TYPE_LABELS[c.type]}${ctInfo}`;
+    }
+  }
+  curBeat=(curBeat+1)%beats;
+  if(curBeat===0){
+    if(opts.endless){
+      const lowMidi=parseInt(document.getElementById('sl-low').value);
+      const highMidi=parseInt(document.getElementById('sl-high').value);
+      const prev=sequence[curIdx];
+      const next=generateChord(prev,new Set(),lowMidi,highMidi);
+      if(next){
+        sequence.push(next);
+        document.getElementById('sl-count').value=sequence.length;
+        document.getElementById('out-count').textContent=sequence.length;
+      }
+    }
+    curIdx=nextActiveIdx(curIdx);
+  }
+  beatTimer=setTimeout(tickBeat,ms);
+}
+
+function togglePlay(){
+  if(isPlaying){
+    clearTimeout(beatTimer);
+    isPlaying=false;curBeat=0;
+    document.getElementById('btn-play').textContent='Play';
+    document.getElementById('btn-play').classList.remove('playing');
+    document.getElementById('prog-fill').style.width='0%';
+    document.querySelectorAll('.beat-dot').forEach(d=>d.classList.remove('lit'));
+    renderGrid();
+  } else {
+    if(!sequence.length)randomize();
+    const active=sequence.findIndex((_,i)=>!skipped.has(i));
+    if(active<0){document.getElementById('status-line').textContent='All chords skipped!';return;}
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    curIdx=active;curBeat=0;isPlaying=true;
+    document.getElementById('btn-play').textContent='Stop';
+    document.getElementById('btn-play').classList.add('playing');
+    tickBeat();
+  }
+}
+
+function toggleOpt(key){
+  opts[key]=!opts[key];
+  const tog=document.getElementById('tog-'+key);
+  tog.classList.toggle('on',opts[key]);
+  tog.querySelector('.dot').style.background=opts[key]?'#1a1a1a':'#fff';
+}
+
+function buildTypePills(){
+  const g=document.getElementById('type-pills');g.innerHTML='';
+  Object.keys(CHORD_DEFS).forEach(t=>{
+    const p=document.createElement('button');
+    p.className='pill'+(selTypes.has(t)?' on':'');
+    p.textContent=TYPE_LABELS[t];
+    p.onclick=()=>{
+      if(selTypes.has(t)){if(selTypes.size>1)selTypes.delete(t);}else selTypes.add(t);
+      p.classList.toggle('on',selTypes.has(t));
+    };
+    g.appendChild(p);
+  });
+}
+
+function wireSlider(id,outId,transform,cb){
+  const el=document.getElementById(id);
+  const update=()=>{document.getElementById(outId).textContent=transform?transform(el.value):el.value;if(cb)cb();};
+  el.oninput=update;update();
+}
+
+wireSlider('sl-count','out-count',null,()=>randomize());
+wireSlider('sl-tempo','out-tempo');
+wireSlider('sl-beats','out-beats',null,renderGrid);
+wireSlider('sl-ctones','out-ctones');
+wireSlider('sl-spread','out-spread');
+wireSlider('sl-vdist','out-vdist');
+wireSlider('sl-attack','out-attack');
+wireSlider('sl-release','out-release');
+wireSlider('sl-vol','out-vol');
+wireSlider('sl-arpspeed','out-arpspeed');
+wireSlider('sl-low','out-low',v=>{
+  const hi=parseInt(document.getElementById('sl-high').value);
+  if(parseInt(v)+12>hi){document.getElementById('sl-high').value=parseInt(v)+12;document.getElementById('out-high').textContent=midiToName(parseInt(v)+12);}
+  return midiToName(parseInt(v));
+});
+wireSlider('sl-high','out-high',v=>{
+  const lo=parseInt(document.getElementById('sl-low').value);
+  if(parseInt(v)-12<lo){document.getElementById('sl-low').value=parseInt(v)-12;document.getElementById('out-low').textContent=midiToName(parseInt(v)-12);}
+  return midiToName(parseInt(v));
+});
+
+document.getElementById('arp-speed-block').classList.add('dimmed');
+buildTypePills();
+randomize();
+</script>
+</body>
+</html>
